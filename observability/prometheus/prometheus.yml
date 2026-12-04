@@ -1,0 +1,110 @@
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  # Both boxes under one job_name (same metric names either way) so
+  # host-resources.json queries just filter on the `host` label rather than
+  # needing job=~"node.*" everywhere. atria1's node_exporter is reachable
+  # only over the Tailscale mesh (100.76.31.51:9100) — not 127.0.0.1, not its
+  # public eth0 IP — deployed via /root/node-exporter/docker-compose.yml on
+  # atria1 itself (outside this repo, since atria1 also runs unrelated
+  # tenants and this is a single standalone container, not the full stack).
+  # atria2 (this box) also needs to be reachable on the tailnet for the
+  # scrape to work — confirmed both are on the same tailnet via `tailscale
+  # status`.
+  - job_name: node
+    static_configs:
+      - targets: ["127.0.0.1:9100"]
+        labels: { host: atria2 }
+      - targets: ["100.76.31.51:9100"]
+        labels: { host: atria1 }
+
+  # Self-monitoring for the observability stack's own components — before
+  # this, if Loki/Alertmanager/Promtail/Grafana died, nothing would notice
+  # (only the `pow-*`/`wren` app jobs and `node`/`prometheus` were watched).
+  # All bind to 127.0.0.1 only, so no auth needed on their /metrics.
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["127.0.0.1:9093"]
+
+  - job_name: loki
+    static_configs:
+      - targets: ["127.0.0.1:3100"]
+
+  - job_name: promtail
+    static_configs:
+      - targets: ["127.0.0.1:19080"]
+
+  - job_name: grafana
+    static_configs:
+      - targets: ["127.0.0.1:3300"]
+
+  # Bot health/metrics port is 41734 for prod, 41735 for staging — NOT
+  # 41732, despite that being both the app's own code default and what was
+  # briefly, incorrectly deployed here. 41732 collides with staging's
+  # SYNC_PORT if staging is ever deployed on this same box; deploy.sh and
+  # ecosystem.config.js both deliberately avoid it. See ecosystem.config.js's
+  # comment on this — don't "fix" this port back to 41732 again.
+  # Token files under ./secrets/*.token (gitignored) hold
+  # PROMETHEUS_METRICS_SECRET's value — one shared secret across the three
+  # processes, same as INTERNAL_SYNC_SECRET.
+  #
+  # No `service:` static label here — `job` already identifies the process
+  # (butmod-dashboard-prod/butmod-bot-prod/butmod-sync-prod), and butmod_api_call_* /
+  # butmod_db_query_* metrics have their OWN `service` label (prc/clerk/rotector/
+  # butmod-api/db model name). A static label with the same name as a metric's
+  # own label gets relabeled to `exported_service` by Prometheus to resolve
+  # the collision — which silently broke every `service="prc"`-style query,
+  # including Grafana's API Dependencies dashboard. Don't reintroduce this.
+
+  - job_name: butmod-dashboard-prod
+    metrics_path: /api/metrics
+    authorization:
+      credentials_file: /etc/prometheus/secrets/dashboard_prod.token
+    static_configs:
+      - targets: ["127.0.0.1:41729"]
+        labels: { env: prod }
+
+  - job_name: butmod-bot-prod
+    metrics_path: /metrics
+    authorization:
+      credentials_file: /etc/prometheus/secrets/bot_prod.token
+    static_configs:
+      - targets: ["127.0.0.1:41734"]
+        labels: { env: prod }
+
+  - job_name: butmod-sync-prod
+    metrics_path: /metrics
+    authorization:
+      credentials_file: /etc/prometheus/secrets/sync_prod.token
+    static_configs:
+      - targets: ["127.0.0.1:41730"]
+        labels: { env: prod }
+
+  # Staging isn't currently deployed on this box (no pow-*-staging PM2
+  # processes at last check) — add butmod-dashboard-staging/butmod-bot-staging/
+  # butmod-sync-staging jobs the same way once it is, confirming actual
+  # staging ports first rather than assuming CLAUDE.md's documented ones.
+
+  # --- Wren (github.com/atriasfty/wren) — Atria's other product, also
+  # running on this box. This Prometheus/Grafana instance serves both.
+  - job_name: wren-prod
+    metrics_path: /metrics
+    authorization:
+      credentials_file: /etc/prometheus/secrets/wren_prod.token
+    static_configs:
+      - targets: ["127.0.0.1:4167"]
+        labels: { env: prod }

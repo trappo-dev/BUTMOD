@@ -1,0 +1,40 @@
+apiVersion: 1
+
+providers:
+  - name: butmod-dashboards
+    orgId: 1
+    folder: BUTMOD
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
+
+  # This Prometheus/Grafana instance now serves both BUTMOD and Wren (Atria's
+  # other product, github.com/atriasfty/wren) — separate folder to keep
+  # their dashboards visually distinct. Source of truth for Wren's own
+  # dashboards is still this repo (BUTMOD's), since that's where the shared
+  # stack lives; wren's repo just points here.
+  - name: wren-dashboards
+    orgId: 1
+    folder: Wren
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/wren-dashboards
+
+  # General server/host stats that aren't specific to BUTMOD or Wren (both
+  # boxes are shared with unrelated tenants) — kept out of the BUTMOD folder
+  # on purpose, same reasoning as the separate Wren folder above.
+  - name: infra-dashboards
+    orgId: 1
+    folder: Infrastructure
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/infra-dashboards

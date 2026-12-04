@@ -1,0 +1,29 @@
+{
+    "name": "butmod",
+    "version": "1.0.0",
+    "description": "BUTMOD - Roblox ER:LC Moderation Platform (Dashboard, Discord Bot, and Vision Desktop App)",
+    "license": "AGPL-3.0-or-later",
+    "workspaces": [
+        "dashboard",
+        "bot",
+        "vision"
+    ],
+    "scripts": {
+        "dev": "concurrently \"npm run dashboard\" \"npm run bot\"",
+        "start": "concurrently \"npm run dashboard\" \"npm run bot\"",
+        "dashboard": "cd dashboard && npm run start",
+        "bot": "cd bot && npm run start",
+        "vision": "cd vision && npm run dev",
+        "vision:build": "cd vision && npm run build:all",
+        "build": "cd dashboard && npm run build",
+        "deploy-commands": "cd bot && npm run deploy"
+    },
+    "devDependencies": {
+        "concurrently": "^8.2.2"
+    },
+    "dependencies": {
+        "backblaze-b2": "^1.7.1",
+        "dotenv": "^17.2.3",
+        "node-fetch": "^3.3.2"
+    }
+}
